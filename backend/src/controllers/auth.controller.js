@@ -192,7 +192,9 @@ async function login(req, res, next) {
       ...tokens
     });
   } catch (err) {
-    logger.error('LOGIN ERROR:', err.message);
+    if (!err.isOperational) {
+      logger.error(`LOGIN ERROR: ${err.message}`);
+    }
     next(err);
   }
 }

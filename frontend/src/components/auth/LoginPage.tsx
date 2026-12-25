@@ -28,6 +28,8 @@ export default function LoginPage() {
         server_error: 'Authentication server error. Please try again.',
         no_email: 'No email address was returned by your OAuth provider.',
         suspended: 'Your account has been suspended.',
+        rate_limited: 'Too many authentication attempts. Please wait a few minutes and try again.',
+        not_configured: 'Social sign-in is not configured on the backend server.',
       };
       setError(errorMessages[oauthError] || 'Sign-in failed. Please try again.');
     } else if (params.get('reset') === '1') {
@@ -42,6 +44,10 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const { data } = await authAPI.login({ email, password });
+      if (!data || typeof data !== 'object' || !data.user || !data.accessToken) {
+        setError('API server is unreachable or misconfigured (check VITE_API_URL).');
+        return;
+      }
       const user = {
         id: data.user.id,
         email: data.user.email,

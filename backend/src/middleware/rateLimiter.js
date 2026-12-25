@@ -75,6 +75,35 @@ const authRateLimiter = rateLimit({
   },
 });
 
+// ── OAuth limiter: separate bucket so login attempts don't lock out SSO ─
+const oauthRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore('rl:oauth:'),
+  keyGenerator: (req) => req.ip,
+  handler: (req, res) => {
+    logger.warn(`OAuth rate limit hit: ${req.ip}`);
+    const clientUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    res.redirect(`${clientUrl}/login?error=rate_limited`);
+  },
+});
+
+// ── Refresh limiter: separate bucket so normal sessions don't hit auth limit ─
+const refreshRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore('rl:refresh:'),
+  keyGenerator: (req) => req.ip,
+  handler: (req, res) => {
+    logger.warn(`Refresh rate limit hit: ${req.ip}`);
+    res.status(429).json({ error: 'Too many token refresh requests. Please try again shortly.' });
+  },
+});
+
 // ── Write limiter: 200 req / 15 min per user (POST/PUT/PATCH) ─
 const writeRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -114,4 +143,11 @@ async function slidingWindowLimiter({ limit, windowSec }) {
   };
 }
 
-module.exports = { globalRateLimiter, authRateLimiter, writeRateLimiter, slidingWindowLimiter };
+module.exports = {
+  globalRateLimiter,
+  authRateLimiter,
+  oauthRateLimiter,
+  refreshRateLimiter,
+  writeRateLimiter,
+  slidingWindowLimiter,
+};

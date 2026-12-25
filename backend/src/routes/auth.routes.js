@@ -10,7 +10,7 @@ const {
 } = require('../controllers/auth.controller');
 
 const { authenticate, rotateRefreshToken } = require('../middleware/auth.middleware');
-const { authRateLimiter } = require('../middleware/rateLimiter');
+const { authRateLimiter, oauthRateLimiter, refreshRateLimiter } = require('../middleware/rateLimiter');
 const { auditLog } = require('../middleware/auditLog.middleware');
 const { validateUUID } = require('../middleware/sanitize');
 
@@ -27,7 +27,7 @@ router.post('/logout', authenticate, logout);
 router.post('/logout-all', authenticate, logoutAll);
 router.get('/sessions', authenticate, getSessions);
 router.delete('/sessions/:id', authenticate, validateUUID('id'), revokeSession);
-router.post('/refresh', authRateLimiter, rotateRefreshToken);
+router.post('/refresh', refreshRateLimiter, rotateRefreshToken);
 router.get('/me', authenticate, me);
 
 // ── DIAGNOSTIC ──────────────────────────────
@@ -44,23 +44,23 @@ router.get('/diag', (req, res) => {
 });
 
 // ── GOOGLE AUTH ─────────────────────────────
-router.get('/google', authRateLimiter, (req, res, next) => {
+router.get('/google', oauthRateLimiter, (req, res, next) => {
   if (!passport._strategy('google')) {
-    return res.status(501).json({ error: 'Google login not configured' });
+    return res.redirect(`${CLIENT_URL}/login?error=not_configured`);
   }
   const callbackURL = `${process.env.BACKEND_URL || 'http://localhost:3002'}/api/v1/auth/google/callback`;
-  passport.authenticate('google', { 
+  passport.authenticate('google', {
     scope: ['profile', 'email'],
     callbackURL
   })(req, res, next);
 });
 
 router.get('/google/callback',
-  authRateLimiter,
+  oauthRateLimiter,
   auditLog('auth'),
   (req, res, next) => {
     if (!passport._strategy('google')) {
-      return res.status(501).json({ error: 'Google login not configured' });
+      return res.redirect(`${CLIENT_URL}/login?error=not_configured`);
     }
 
     const callbackURL = `${process.env.BACKEND_URL || 'http://localhost:3002'}/api/v1/auth/google/callback`;
@@ -80,23 +80,23 @@ router.get('/google/callback',
 );
 
 // ── GITHUB AUTH ─────────────────────────────
-router.get('/github', authRateLimiter, (req, res, next) => {
+router.get('/github', oauthRateLimiter, (req, res, next) => {
   if (!passport._strategy('github')) {
-    return res.status(501).json({ error: 'GitHub login not configured' });
+    return res.redirect(`${CLIENT_URL}/login?error=not_configured`);
   }
   const callbackURL = `${process.env.BACKEND_URL || 'http://localhost:3002'}/api/v1/auth/github/callback`;
-  passport.authenticate('github', { 
+  passport.authenticate('github', {
     scope: ['user:email'],
     callbackURL
   })(req, res, next);
 });
 
 router.get('/github/callback',
-  authRateLimiter,
+  oauthRateLimiter,
   auditLog('auth'),
   (req, res, next) => {
     if (!passport._strategy('github')) {
-      return res.status(501).json({ error: 'GitHub login not configured' });
+      return res.redirect(`${CLIENT_URL}/login?error=not_configured`);
     }
 
     const callbackURL = `${process.env.BACKEND_URL || 'http://localhost:3002'}/api/v1/auth/github/callback`;

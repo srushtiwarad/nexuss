@@ -126,7 +126,10 @@ async function rotateRefreshToken(req, res, next) {
 // ================= ROLE CHECK =================
 function requireRole(...roles) {
   return (req, res, next) => {
-    if (!roles.includes(req.user?.role)) {
+    if (!req.user) {
+      return next(new AppError('Authentication required', 401));
+    }
+    if (!roles.includes(req.user.role)) {
       return next(new AppError('Insufficient permissions', 403));
     }
     next();

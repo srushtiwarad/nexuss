@@ -37,7 +37,11 @@ export default function RegisterPage() {
     if (!/[0-9]/.test(password)) { setError('Password must include at least one number'); return; }
     setLoading(true);
     try {
-      await authAPI.register({ fullName, email, password });
+      const { data } = await authAPI.register({ fullName, email, password });
+      if (!data || typeof data !== 'object' || !data.message) {
+        setError('API server is unreachable or misconfigured (check VITE_API_URL).');
+        return;
+      }
       navigate('/login', {
         state: {
           info: 'Registration successful! Check your email to verify your account before logging in.'
