@@ -24,6 +24,9 @@ const passport = require('./config/passport');
 
 const app = express();
 
+// Trust first reverse proxy (Render, Railway, Nginx, etc.) so req.ip and rate limits work accurately
+app.set('trust proxy', 1);
+
 // Initialize Passport
 app.use(passport.initialize());
 

@@ -12,7 +12,7 @@ const logger = winston.createLogger({
   ),
   transports: [
     new winston.transports.Console(),
-    ...(process.env.NODE_ENV === 'production' ? [
+    ...(process.env.NODE_ENV === 'production' && process.env.LOG_TO_FILE === 'true' ? [
       new winston.transports.File({ filename: '/var/log/nexus/error.log', level: 'error' }),
       new winston.transports.File({ filename: '/var/log/nexus/combined.log' }),
     ] : []),

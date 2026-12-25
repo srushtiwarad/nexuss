@@ -10,24 +10,39 @@ const logger = require('../utils/logger');
 let pool;
 
 async function connectDB() {
+  const connectionString = process.env.DATABASE_URL;
   const host = process.env.DB_HOST || '127.0.0.1';
   const port = parseInt(process.env.DB_PORT || '5432', 10);
   const user = process.env.DB_USER || 'nexus_app';
   const password = process.env.DB_PASSWORD || 'devpassword123';
   const database = process.env.DB_NAME || 'nexus_db';
-  const ssl = process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false;
+  const ssl =
+    process.env.DB_SSL === 'true' ||
+    (connectionString && /sslmode=require/i.test(connectionString))
+      ? { rejectUnauthorized: false }
+      : false;
 
-  pool = new Pool({
-    host,
-    port,
-    user,
-    password,
-    database,
-    ssl,
-    max: 20,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000,
-  });
+  pool = new Pool(
+    connectionString
+      ? {
+          connectionString,
+          ssl,
+          max: 20,
+          idleTimeoutMillis: 30000,
+          connectionTimeoutMillis: 10000,
+        }
+      : {
+          host,
+          port,
+          user,
+          password,
+          database,
+          ssl,
+          max: 20,
+          idleTimeoutMillis: 30000,
+          connectionTimeoutMillis: 10000,
+        }
+  );
 
   try {
     const client = await pool.connect();
@@ -51,7 +66,7 @@ async function connectDB() {
     }
     
     client.release();
-    logger.info(`PostgreSQL connected: ${host}/${database}`);
+    logger.info(connectionString ? 'PostgreSQL connected via DATABASE_URL' : `PostgreSQL connected: ${host}/${database}`);
   } catch (err) {
     logger.error('Database connection or initialization failed:', err.message);
     throw err;
