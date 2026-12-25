@@ -1,19 +1,34 @@
 // nexus/frontend/src/components/shared/NotificationBell.tsx
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { formatDistanceToNow } from 'date-fns';
 import type { Notification } from '../../types';
 
+function normalizeNotification(n: any): Notification {
+  return {
+    id: n.id,
+    userId: n.userId ?? n.user_id ?? '',
+    type: n.type,
+    title: n.title,
+    body: n.body ?? undefined,
+    link: n.link ?? undefined,
+    isRead: !!(n.isRead ?? n.is_read),
+    createdAt: n.createdAt ?? n.created_at,
+  };
+}
+
 function fetchNotifications(): Promise<Notification[]> {
-  return api.get('/notifications').then(r => r.data);
+  return api.get('/notifications').then(r => (r.data || []).map(normalizeNotification));
 }
 
 export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const qc = useQueryClient();
+  const navigate = useNavigate();
 
   const { data: notifs = [] } = useQuery({
     queryKey: ['notifications'],
@@ -99,7 +114,7 @@ export default function NotificationBell() {
                   onClick={() => {
                     if (!n.isRead) markRead.mutate([n.id]);
                     setOpen(false);
-                    if (n.link) window.location.hash = n.link;
+                    if (n.link) navigate(n.link);
                   }}
                 >
                   <span className="text-lg flex-shrink-0 mt-0.5">
@@ -113,7 +128,9 @@ export default function NotificationBell() {
                       <p className="text-xs text-gray-500 mt-0.5 truncate">{n.body}</p>
                     )}
                     <p className="text-xs text-gray-600 mt-1">
-                      {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
+                      {n.createdAt && !Number.isNaN(new Date(n.createdAt).getTime())
+                        ? formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })
+                        : 'Just now'}
                     </p>
                   </div>
                   {!n.isRead && (

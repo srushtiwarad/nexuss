@@ -4,12 +4,19 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/auth.store';
 import { projectsAPI, authAPI } from '../../services/api';
 
+const AVATAR_SIZE_CLASSES: Record<number, string> = {
+  7: 'w-7 h-7',
+  8: 'w-8 h-8',
+  10: 'w-10 h-10',
+};
+
 function Avatar({ name, size = 8 }: { name: string; size?: number }) {
-  const initials = name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+  const initials = (name || '?').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
   const colors = ['bg-indigo-500','bg-violet-500','bg-pink-500','bg-emerald-500','bg-amber-500'];
-  const color = colors[name.charCodeAt(0) % colors.length];
+  const color = colors[(name || '?').charCodeAt(0) % colors.length];
+  const sizeCls = AVATAR_SIZE_CLASSES[size] || 'w-8 h-8';
   return (
-    <div className={`w-${size} h-${size} ${color} rounded-full flex items-center justify-center text-white text-xs font-semibold flex-shrink-0`}>
+    <div className={`${sizeCls} ${color} rounded-full flex items-center justify-center text-white text-xs font-semibold flex-shrink-0`}>
       {initials}
     </div>
   );

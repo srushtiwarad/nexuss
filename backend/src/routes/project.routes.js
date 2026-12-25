@@ -4,6 +4,7 @@ const { authenticate } = require('../middleware/auth.middleware');
 const { listProjects, getProject, createProject, updateProject, deleteProject } = require('../controllers/project.controller');
 const { listTasks, getTask, createTask, updateTask, deleteTask } = require('../controllers/task.controller');
 const { listMilestones, createMilestone, updateMilestone, deleteMilestone } = require('../controllers/milestone.controller');
+const commentRoutes = require('./comment.routes');
 
 router.get   ('/',              authenticate, listProjects);
 router.post  ('/',              authenticate, createProject);
@@ -17,6 +18,9 @@ router.post  ('/:projectId/tasks',         authenticate, createTask);
 router.get   ('/:projectId/tasks/:taskId', authenticate, getTask);
 router.patch ('/:projectId/tasks/:taskId', authenticate, updateTask);
 router.delete('/:projectId/tasks/:taskId', authenticate, deleteTask);
+
+// Comment sub-routes
+router.use('/:projectId/tasks/:taskId/comments', commentRoutes);
 
 // Milestone sub-routes
 router.get   ('/:projectId/milestones',                 authenticate, listMilestones);

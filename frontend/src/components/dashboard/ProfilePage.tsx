@@ -50,7 +50,7 @@ export default function ProfilePage() {
   const profileMutation = useMutation({
     mutationFn: (d: object) => usersAPI.updateProfile(user!.id, d),
     onSuccess: ({ data }) => {
-      setAuth({ ...user!, fullName: data.full_name, ...(data.bio ? { bio: data.bio } : {}) }, accessToken!, refreshToken!);
+      setAuth({ ...user!, fullName: data.full_name, bio: data.bio ?? '' }, accessToken!, refreshToken!);
       setProfileMsg({ text: 'Profile updated successfully', ok: true });
       setTimeout(() => setProfileMsg(null), 3000);
     },

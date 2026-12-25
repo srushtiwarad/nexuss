@@ -143,17 +143,28 @@ async function requireProjectMembership(req, res, next) {
     const projectId = req.params.pid || req.params.projectId; // Support both naming styles
 
     const result = await query(
-      `SELECT role FROM project_members 
-       WHERE user_id = $1 AND project_id = $2`,
+      `SELECT pm.role
+       FROM project_members pm
+       WHERE pm.user_id = $1 AND pm.project_id = $2`,
       [userId, projectId]
     );
 
-    if (result.rows.length === 0) {
-      return next(new AppError('Access denied: Not a project member', 403));
+    if (result.rows.length > 0) {
+      req.projectRole = result.rows[0].role;
+      return next();
     }
 
-    req.projectRole = result.rows[0].role;
-    next();
+    // Fallback: allow project creator even if project_members row was not seeded
+    const ownerRes = await query(
+      `SELECT id FROM projects WHERE id = $1 AND created_by = $2 LIMIT 1`,
+      [projectId, userId]
+    );
+    if (ownerRes.rows.length > 0) {
+      req.projectRole = 'owner';
+      return next();
+    }
+
+    return next(new AppError('Access denied: Not a project member', 403));
   } catch (err) {
     next(err);
   }

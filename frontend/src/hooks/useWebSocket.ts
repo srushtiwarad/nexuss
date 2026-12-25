@@ -5,7 +5,17 @@ import { useAuthStore } from '../store/auth.store';
 export type WSMessage = { type: string; [key: string]: unknown };
 type MessageHandler = (msg: WSMessage) => void;
 
-const WS_URL = import.meta.env.VITE_WS_URL || `ws://${window.location.host}/ws`;
+function resolveWsUrl(): string {
+  if (import.meta.env.VITE_WS_URL) return import.meta.env.VITE_WS_URL;
+  const apiUrl = import.meta.env.VITE_API_URL;
+  if (apiUrl && /^https?:\/\//i.test(apiUrl)) {
+    return apiUrl.replace(/^http/i, 'ws').replace(/\/api\/v1\/?$/, '') + '/ws';
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}/ws`;
+}
+
+const WS_URL = resolveWsUrl();
 
 let globalWs: WebSocket | null = null;
 const handlers = new Set<MessageHandler>();

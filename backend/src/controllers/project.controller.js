@@ -9,11 +9,14 @@ const { AppError } = require('../middleware/errorHandler');
 async function listProjects(req, res, next) {
   try {
     const result = await query(
-      `SELECT p.* FROM projects p
+      `SELECT p.*,
+              COALESCE(pm.role::text, CASE WHEN p.created_by = $1 THEN 'owner' ELSE 'member' END) AS my_role,
+              (SELECT COUNT(*)::int FROM tasks t WHERE t.project_id = p.id AND t.status NOT IN ('done', 'cancelled')) AS open_tasks
+       FROM projects p
        LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $1
-       WHERE p.created_by = $2 OR pm.user_id = $3
+       WHERE (p.created_by = $1 OR pm.user_id = $1) AND p.status != 'deleted'
        ORDER BY p.updated_at DESC`,
-      [req.user.id, req.user.id, req.user.id]
+      [req.user.id]
     );
     res.json(result.rows);
   } catch (err) { next(err); }
@@ -36,6 +39,12 @@ async function createProject(req, res, next) {
       `INSERT INTO projects (id, name, description, color, start_date, due_date, created_by, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'active')`,
       [id, name, description || null, color || '#6366f1', startDate || null, dueDate || null, req.user.id]
+    );
+    await query(
+      `INSERT INTO project_members (project_id, user_id, role)
+       VALUES ($1, $2, 'owner')
+       ON CONFLICT (project_id, user_id) DO NOTHING`,
+      [id, req.user.id]
     );
     const result = await query('SELECT * FROM projects WHERE id = $1', [id]);
     res.status(201).json(result.rows[0]);

@@ -11,9 +11,9 @@ const {
 
 router.use(authenticate);
 
-router.get ('/',                     requireProjectMembership('viewer'), listAttachments);
-router.post('/upload-url',           requireProjectMembership('member'), writeRateLimiter, requestUploadUrl);
-router.post('/confirm',              requireProjectMembership('member'), writeRateLimiter, auditLog('attachment'), confirmUpload);
-router.delete('/:attachmentId',      validateUUID('attachmentId'), requireProjectMembership('member'), auditLog('attachment'), deleteAttachment);
+router.get ('/',                     requireProjectMembership, listAttachments);
+router.post('/upload-url',           requireProjectMembership, writeRateLimiter, requestUploadUrl);
+router.post('/confirm',              requireProjectMembership, writeRateLimiter, auditLog('attachment'), confirmUpload);
+router.delete('/:attachmentId',      validateUUID('attachmentId'), requireProjectMembership, auditLog('attachment'), deleteAttachment);
 
 module.exports = router;

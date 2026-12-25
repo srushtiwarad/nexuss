@@ -10,9 +10,9 @@ const {
 
 router.use(authenticate);
 
-router.get ('/',              requireProjectMembership('viewer'), listComments);
-router.post('/',              requireProjectMembership('member'), writeRateLimiter, createCommentValidators, createComment);
-router.patch ('/:commentId',  validateUUID('commentId'), requireProjectMembership('member'), writeRateLimiter, updateComment);
-router.delete('/:commentId',  validateUUID('commentId'), requireProjectMembership('member'), deleteComment);
+router.get ('/',              requireProjectMembership, listComments);
+router.post('/',              requireProjectMembership, writeRateLimiter, createCommentValidators, createComment);
+router.patch ('/:commentId',  validateUUID('commentId'), requireProjectMembership, writeRateLimiter, updateComment);
+router.delete('/:commentId',  validateUUID('commentId'), requireProjectMembership, deleteComment);
 
 module.exports = router;
