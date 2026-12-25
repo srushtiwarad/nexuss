@@ -2,6 +2,7 @@
 import { useState, FormEvent, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authAPI } from '../../services/api';
+import { useAuthStore } from '../../store/auth.store';
 
 function getPasswordStrength(pwd: string): { level: string; label: string; class: string } {
   if (!pwd) return { level: 'none', label: '', class: '' };
@@ -26,6 +27,7 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const setAuth = useAuthStore((s) => s.setAuth);
 
   const strength = useMemo(() => getPasswordStrength(password), [password]);
 
@@ -38,13 +40,27 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       const { data } = await authAPI.register({ fullName, email, password });
-      if (!data || typeof data !== 'object' || !data.message) {
+      if (!data || typeof data !== 'object' || (!data.user && !data.message)) {
         setError('API server is unreachable or misconfigured (check VITE_API_URL).');
+        return;
+      }
+      if (data.user && data.accessToken && data.refreshToken) {
+        const user = {
+          id: data.user.id,
+          email: data.user.email,
+          fullName: data.user.full_name ?? data.user.fullName ?? '',
+          role: data.user.role,
+          avatarUrl: data.user.avatarUrl ?? data.user.avatar_url ?? undefined,
+          bio: data.user.bio ?? undefined,
+          emailVerified: !!(data.user.emailVerified ?? data.user.email_verified ?? true),
+        };
+        setAuth(user, data.accessToken, data.refreshToken);
+        navigate('/dashboard');
         return;
       }
       navigate('/login', {
         state: {
-          info: 'Registration successful! Check your email to verify your account before logging in.'
+          info: data.message || 'Registration successful! Check your email to verify your account before logging in.'
         }
       });
     } catch (err: any) {
