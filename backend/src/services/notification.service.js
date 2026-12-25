@@ -74,7 +74,22 @@ async function notifyStatusChange({ task, changedByName, recipientId }) {
 }
 
 async function notifyStatusChangeMany({ task, changedByName, recipientIds }) {
-  // Logic for many recipients if needed
+  if (!Array.isArray(recipientIds) || recipientIds.length === 0) {
+    return null;
+  }
+
+  const notifications = [];
+  for (const recipientId of recipientIds) {
+    const notification = await createNotification({
+      userId: recipientId,
+      type: NOTIF_TYPES.STATUS_CHANGE,
+      title: `Task "${task.title}" moved to ${task.status.replace('_', ' ')}`,
+      body: `Updated by ${changedByName}`,
+      link: `/dashboard/projects/${task.project_id}?task=${task.id}`,
+    });
+    if (notification) notifications.push(notification);
+  }
+  return notifications;
 }
 
 async function notifyCommentAdded({ task, commentAuthorName, recipientId }) {
@@ -115,7 +130,7 @@ async function markAsRead(userId, notificationIds) {
     await query('UPDATE notifications SET is_read = TRUE WHERE user_id = $1', [userId]);
   } else {
     // Standard approach for dynamic IN clause in pg
-    const result = await query(
+    await query(
       `UPDATE notifications SET is_read = TRUE WHERE user_id = $1 AND id = ANY($2::uuid[])`,
       [userId, notificationIds]
     );
@@ -127,6 +142,7 @@ module.exports = {
   createNotification,
   notifyTaskAssigned,
   notifyStatusChange,
+  notifyStatusChangeMany,
   notifyCommentAdded,
   notifyProjectInvite,
   getUnreadNotifications,

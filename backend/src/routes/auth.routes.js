@@ -3,22 +3,30 @@ const router = express.Router();
 const passport = require('passport');
 
 const {
-  register, login, logout, logoutAll, me,
+  register, login, logout, logoutAll, getSessions, revokeSession, me,
+  verifyEmail, resendVerification, forgotPassword, resetPassword,
   googleCallback, githubCallback,
-  registerValidators, loginValidators
+  registerValidators, loginValidators, resetPasswordValidators
 } = require('../controllers/auth.controller');
 
 const { authenticate, rotateRefreshToken } = require('../middleware/auth.middleware');
 const { authRateLimiter } = require('../middleware/rateLimiter');
 const { auditLog } = require('../middleware/auditLog.middleware');
+const { validateUUID } = require('../middleware/sanitize');
 
 const CLIENT_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
 // BASIC AUTH
 router.post('/register', authRateLimiter, registerValidators, auditLog('auth'), register);
 router.post('/login', authRateLimiter, loginValidators, auditLog('auth'), login);
+router.get('/verify-email', verifyEmail);
+router.post('/resend-verification', authRateLimiter, resendVerification);
+router.post('/forgot-password', authRateLimiter, auditLog('auth'), forgotPassword);
+router.post('/reset-password', authRateLimiter, resetPasswordValidators, auditLog('auth'), resetPassword);
 router.post('/logout', authenticate, logout);
 router.post('/logout-all', authenticate, logoutAll);
+router.get('/sessions', authenticate, getSessions);
+router.delete('/sessions/:id', authenticate, validateUUID('id'), revokeSession);
 router.post('/refresh', authRateLimiter, rotateRefreshToken);
 router.get('/me', authenticate, me);
 

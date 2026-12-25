@@ -1,6 +1,6 @@
 // nexus/frontend/src/components/auth/LoginPage.tsx
-import { useState, FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { authAPI } from '../../services/api';
 import { useAuthStore } from '../../store/auth.store';
 
@@ -9,22 +9,73 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+  const location = useLocation();
   const setAuth = useAuthStore((s) => s.setAuth);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const stateMessage = (location.state as { info?: string } | null)?.info;
+    if (stateMessage) setInfo(stateMessage);
+
+    const params = new URLSearchParams(location.search);
+    const oauthError = params.get('error');
+    if (oauthError) {
+      const errorMessages: Record<string, string> = {
+        auth_failed: 'Social sign-in failed or was cancelled. Please try again.',
+        server_error: 'Authentication server error. Please try again.',
+        no_email: 'No email address was returned by your OAuth provider.',
+        suspended: 'Your account has been suspended.',
+      };
+      setError(errorMessages[oauthError] || 'Sign-in failed. Please try again.');
+    } else if (params.get('reset') === '1') {
+      setInfo('Password reset successfully. You can now sign in with your new password.');
+    }
+  }, [location.state, location.search]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
+    setInfo('');
     setLoading(true);
     try {
       const { data } = await authAPI.login({ email, password });
-      setAuth(data.user, data.accessToken, data.refreshToken);
+      const user = {
+        id: data.user.id,
+        email: data.user.email,
+        fullName: data.user.full_name ?? data.user.fullName ?? '',
+        role: data.user.role,
+        avatarUrl: data.user.avatarUrl ?? data.user.avatar_url ?? undefined,
+        bio: data.user.bio ?? undefined,
+        emailVerified: !!(data.user.emailVerified ?? data.user.email_verified),
+      };
+      setAuth(user, data.accessToken, data.refreshToken);
       navigate('/dashboard');
     } catch (err: any) {
       setError(err.response?.data?.error || 'Login failed. Please try again.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    setError('');
+    setInfo('');
+    if (!email) {
+      setError('Enter your email above to resend the verification link.');
+      return;
+    }
+
+    setResendLoading(true);
+    try {
+      await authAPI.resendVerification(email);
+      setInfo('Verification email resent. Check your inbox and spam folder.');
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Unable to resend verification email.');
+    } finally {
+      setResendLoading(false);
     }
   }
 
@@ -54,12 +105,32 @@ export default function LoginPage() {
 
         {/* Card */}
         <div className="glass-card rounded-2xl p-8 animate-slide-up">
-          {error && (
-            <div className="mb-5 px-4 py-3 bg-red-900/20 border border-red-800/40 rounded-xl text-sm text-red-300 flex items-center gap-2 msg-animate">
+          {info && (
+            <div className="mb-5 px-4 py-3 bg-emerald-900/20 border border-emerald-800/40 rounded-xl text-sm text-emerald-300 flex items-center gap-2 msg-animate">
               <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
-              {error}
+              {info}
+            </div>
+          )}
+          {error && (
+            <div className="mb-5 px-4 py-3 bg-red-900/20 border border-red-800/40 rounded-xl text-sm text-red-300 flex flex-col gap-3 msg-animate">
+              <div className="flex items-center gap-2">
+                <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>{error}</span>
+              </div>
+              {error.includes('Verify your email') && (
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={resendLoading}
+                  className="w-full rounded-xl border border-gray-800 bg-gray-900/50 px-4 py-3 text-sm font-medium text-gray-200 hover:bg-gray-800/80 transition-colors disabled:opacity-50"
+                >
+                  {resendLoading ? 'Resending…' : 'Resend verification email'}
+                </button>
+              )}
             </div>
           )}
 
@@ -81,9 +152,14 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-sm font-medium text-gray-300 mb-1.5">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="login-password" className="block text-sm font-medium text-gray-300">
+                  Password
+                </label>
+                <Link to="/forgot-password" className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <input
                   id="login-password"

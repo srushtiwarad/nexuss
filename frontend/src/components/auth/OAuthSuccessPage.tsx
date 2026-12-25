@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../../services/api';
 import { useAuthStore } from '../../store/auth.store';
@@ -10,13 +10,17 @@ export default function OAuthSuccessPage() {
   const setTokens = useAuthStore((s) => s.setTokens);
 
   const [error, setError] = useState<string>('');
+  const handledRef = useRef(false);
 
   useEffect(() => {
+    if (handledRef.current) return;
+    handledRef.current = true;
     const access = searchParams.get('access');
     const refresh = searchParams.get('refresh');
 
     if (!access || !refresh) {
       setError('Missing OAuth tokens. Please try again.');
+      navigate('/login?error=auth_failed', { replace: true });
       return;
     }
 
@@ -34,13 +38,13 @@ export default function OAuthSuccessPage() {
           role: rawUser.role,
           avatarUrl: rawUser.avatar_url ?? undefined,
           bio: rawUser.bio ?? undefined,
-          emailVerified: !!rawUser.email_verified,
+          emailVerified: !!(rawUser.email_verified ?? rawUser.emailVerified),
         };
         setAuth(user, access, refresh);
         navigate('/dashboard', { replace: true });
       } catch (e: any) {
         setError(e?.response?.data?.error || 'OAuth verification failed.');
-        navigate('/login', { replace: true });
+        navigate('/login?error=auth_failed', { replace: true });
       }
     })();
   }, [navigate, searchParams, setAuth, setTokens]);

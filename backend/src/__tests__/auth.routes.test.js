@@ -5,6 +5,7 @@
 // ============================================================
 const request = require('supertest');
 const app = require('../app');
+const { query } = require('../config/database');
 
 // These tests run against a real DB seeded by test fixtures.
 // In CI, GitHub Actions spins up postgres + redis as services.
@@ -18,19 +19,23 @@ const TEST_USER = {
 let accessToken, refreshToken;
 
 describe('POST /api/v1/auth/register', () => {
-  it('creates a new user and returns token pair', async () => {
+  it('creates a new user and sends a verification email', async () => {
     const res = await request(app)
       .post('/api/v1/auth/register')
       .send(TEST_USER);
 
     expect(res.status).toBe(201);
-    expect(res.body.accessToken).toBeDefined();
-    expect(res.body.refreshToken).toBeDefined();
-    expect(res.body.user.email).toBe(TEST_USER.email);
-    expect(res.body.user.password_hash).toBeUndefined(); // never exposed
+    expect(res.body.message).toMatch(/verify your email/i);
 
-    accessToken = res.body.accessToken;
-    refreshToken = res.body.refreshToken;
+    const userResult = await query('SELECT email_verify_token FROM users WHERE email = $1', [TEST_USER.email]);
+    expect(userResult.rows.length).toBe(1);
+    const token = userResult.rows[0].email_verify_token;
+    expect(token).toBeTruthy();
+
+    const verifyRes = await request(app)
+      .get(`/api/v1/auth/verify-email?token=${token}`);
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.message).toMatch(/email verified/i);
   });
 
   it('rejects duplicate email with 409', async () => {
@@ -67,6 +72,9 @@ describe('POST /api/v1/auth/login', () => {
     expect(res.status).toBe(200);
     expect(res.body.accessToken).toBeDefined();
     expect(res.body.user.email).toBe(TEST_USER.email);
+
+    accessToken = res.body.accessToken;
+    refreshToken = res.body.refreshToken;
   });
 
   it('returns 401 for wrong password', async () => {

@@ -48,7 +48,7 @@ app.use(helmet({
 // ── CORS ──────────────────────────────────────────────────────
 app.use(cors({
   origin: (origin, cb) => {
-    const allowed = (process.env.ALLOWED_ORIGINS || '').split(',');
+    const allowed = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
     if (!origin || allowed.includes(origin)) return cb(null, true);
     cb(new Error(`CORS: origin ${origin} not allowed`));
   },

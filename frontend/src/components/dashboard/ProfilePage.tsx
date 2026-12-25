@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/auth.store';
 import { usersAPI, authAPI } from '../../services/api';
@@ -23,7 +24,8 @@ function Input({ label, ...props }: { label: string } & React.InputHTMLAttribute
 }
 
 export default function ProfilePage() {
-  const { user, setAuth, refreshToken, accessToken } = useAuthStore();
+  const { user, setAuth, refreshToken, accessToken, logout } = useAuthStore();
+  const navigate = useNavigate();
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [bio, setBio] = useState('');
   const [currentPwd, setCurrentPwd] = useState('');
@@ -112,7 +114,7 @@ export default function ProfilePage() {
       <Section title="Connected Accounts">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <a
-            href={`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1'}/auth/google`}
+            href={`${import.meta.env.VITE_API_URL || '/api/v1'}/auth/google`}
             className="flex items-center justify-between px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg hover:bg-gray-700/60 transition-colors"
           >
             <div className="flex items-center gap-3">
@@ -130,7 +132,7 @@ export default function ProfilePage() {
           </a>
 
           <a
-            href={`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1'}/auth/github`}
+            href={`${import.meta.env.VITE_API_URL || '/api/v1'}/auth/github`}
             className="flex items-center justify-between px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg hover:bg-gray-700/60 transition-colors"
           >
             <div className="flex items-center gap-3">
@@ -216,10 +218,10 @@ export default function ProfilePage() {
                 </svg>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-white truncate">{s.user_agent?.slice(0, 60) || 'Unknown device'}{i === 0 && <span className="ml-2 text-xs text-emerald-400 bg-emerald-900/30 border border-emerald-800 px-1.5 py-0.5 rounded">Current</span>}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{s.ip_address} · {new Date(s.created_at).toLocaleDateString()}</p>
+                <p className="text-sm text-white truncate">{s.user_agent?.slice(0, 60) || 'Unknown device'}{(s.current ?? i === 0) && <span className="ml-2 text-xs text-emerald-400 bg-emerald-900/30 border border-emerald-800 px-1.5 py-0.5 rounded">Current</span>}</p>
+                <p className="text-xs text-gray-500 mt-0.5">{s.ip_address || 'Unknown IP'} · {new Date(s.created_at).toLocaleDateString()}</p>
               </div>
-              {i > 0 && (
+              {!(s.current ?? i === 0) && (
                 <button onClick={() => revokeSession.mutate(s.id)}
                   className="text-xs text-red-400 hover:text-red-300 flex-shrink-0">Revoke</button>
               )}
@@ -232,7 +234,11 @@ export default function ProfilePage() {
       <div className="bg-red-900/10 border border-red-900/30 rounded-xl p-5">
         <h2 className="text-base font-semibold text-red-400 mb-2">Danger Zone</h2>
         <p className="text-sm text-gray-500 mb-4">Sign out everywhere (revokes all sessions).</p>
-        <button onClick={async () => { await authAPI.logoutAll(); await authAPI.logout(); }}
+        <button onClick={async () => {
+          try { await authAPI.logoutAll(); } catch { /* ignore */ }
+          logout();
+          navigate('/login', { replace: true });
+        }}
           className="px-4 py-2 border border-red-800 text-red-400 hover:bg-red-900/30 rounded-lg text-sm transition-colors">
           Sign out everywhere
         </button>

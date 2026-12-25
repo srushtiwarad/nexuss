@@ -269,4 +269,11 @@ function getRedisClient() {
   return client;
 }
 
-module.exports = { connectRedis, getRedisClient };
+async function disconnectRedis() {
+  if (client && client instanceof Redis) {
+    await client.quit();
+  }
+  client = null;
+}
+
+module.exports = { connectRedis, getRedisClient, disconnectRedis };

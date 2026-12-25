@@ -7,6 +7,10 @@ const logger = require('../utils/logger');
 
 let transporter;
 
+function isEmailConfigured() {
+  return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
 function getTransporter() {
   if (transporter) return transporter;
   transporter = nodemailer.createTransport({
@@ -45,6 +49,11 @@ function baseTemplate(content) {
 }
 
 async function sendEmail({ to, subject, html }) {
+  if (!isEmailConfigured()) {
+    logger.warn(`SMTP not configured. Skipping email delivery to ${to}.`);
+    return { messageId: 'skipped' };
+  }
+
   try {
     const info = await getTransporter().sendMail({
       from: `"Nexus" <${process.env.EMAIL_FROM || process.env.SMTP_USER}>`,

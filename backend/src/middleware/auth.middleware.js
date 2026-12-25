@@ -26,7 +26,10 @@ const blacklist = new Set();
 
 function blacklistToken(jti, ttlSeconds) {
   blacklist.add(jti);
-  setTimeout(() => blacklist.delete(jti), ttlSeconds * 1000);
+  const timeout = setTimeout(() => blacklist.delete(jti), ttlSeconds * 1000);
+  if (typeof timeout.unref === 'function') {
+    timeout.unref();
+  }
   return Promise.resolve();
 }
 
@@ -78,18 +81,25 @@ async function rotateRefreshToken(req, res, next) {
     }
 
     const result = await query(
-      'SELECT id FROM sessions WHERE refresh_token = $1 AND is_revoked = FALSE AND expires_at > NOW()',
+      `SELECT s.id, u.is_suspended, u.role
+       FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.refresh_token = $1 AND s.is_revoked = FALSE AND s.expires_at > NOW()`,
       [refreshToken]
     );
 
     if (result.rows.length === 0) {
-      throw new AppError('Session not found or revoked', 401);
+      throw new AppError('Refresh token reuse detected or session revoked', 401);
+    }
+
+    if (result.rows[0].is_suspended) {
+      throw new AppError('Account suspended', 403);
     }
 
     await query('UPDATE sessions SET is_revoked = TRUE WHERE refresh_token = $1', [refreshToken]);
 
     const jti = uuidv4();
-    const newPayload = { sub: payload.sub, role: payload.role, jti };
+    const newPayload = { sub: payload.sub, role: result.rows[0].role || payload.role, jti };
 
     const newAccess = signAccessToken(newPayload);
     const newRefresh = signRefreshToken(newPayload);
@@ -97,8 +107,9 @@ async function rotateRefreshToken(req, res, next) {
     const expiresAt = new Date(Date.now() + REFRESH_TTL * 1000);
 
     await query(
-      `INSERT INTO sessions (id, user_id, refresh_token, jti, expires_at) VALUES ($1, $2, $3, $4, $5)`,
-      [uuidv4(), payload.sub, newRefresh, jti, expiresAt]
+      `INSERT INTO sessions (id, user_id, refresh_token, jti, ip_address, user_agent, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [uuidv4(), payload.sub, newRefresh, jti, req.ip || null, req.headers?.['user-agent']?.slice(0, 500) || null, expiresAt]
     );
 
     res.json({

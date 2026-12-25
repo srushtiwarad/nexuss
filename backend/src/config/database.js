@@ -100,5 +100,12 @@ async function withTransaction(fn) {
   }
 }
 
-module.exports = { connectDB, getPool, query, withTransaction };
+async function disconnectDB() {
+  if (pool) {
+    await pool.end();
+    pool = null;
+  }
+}
+
+module.exports = { connectDB, getPool, query, withTransaction, disconnectDB };
 

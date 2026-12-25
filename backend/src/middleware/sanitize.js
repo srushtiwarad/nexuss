@@ -12,17 +12,21 @@ const SQL_INJECTION_PATTERN = /('|--|;|\/\*|\*\/|xp_|EXEC\s|UNION\s+SELECT|DROP\
 // Paths that carry SQL-like content legitimately (e.g. code snippets)
 const EXEMPT_PATHS = ['/api/v1/tasks/description'];
 
+// Keys that must not be mutated or blocked by XSS/SQL-heuristic filters
+// (passwords are always hashed via bcrypt and passed as parameterized SQL args)
+const RAW_SECRET_KEYS = new Set(['password', 'currentPassword', 'newPassword', 'confirmPassword']);
+
 // ── Deep-sanitize an object recursively ───────────────────────
-function deepSanitize(obj, depth = 0) {
+function deepSanitize(obj, depth = 0, skipXss = false) {
   if (depth > 10) return obj; // prevent infinite recursion on deep nesting
-  if (typeof obj === 'string') return xss(obj.trim());
-  if (Array.isArray(obj)) return obj.map((item) => deepSanitize(item, depth + 1));
+  if (typeof obj === 'string') return skipXss ? obj : xss(obj.trim());
+  if (Array.isArray(obj)) return obj.map((item) => deepSanitize(item, depth + 1, skipXss));
   if (obj !== null && typeof obj === 'object') {
     const clean = {};
     for (const [k, v] of Object.entries(obj)) {
       // Prototype pollution guard
       if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-      clean[k] = deepSanitize(v, depth + 1);
+      clean[k] = deepSanitize(v, depth + 1, skipXss || RAW_SECRET_KEYS.has(k));
     }
     return clean;
   }
@@ -33,7 +37,9 @@ function deepSanitize(obj, depth = 0) {
 function hasSQLInjection(obj) {
   if (typeof obj === 'string') return SQL_INJECTION_PATTERN.test(obj);
   if (Array.isArray(obj)) return obj.some(hasSQLInjection);
-  if (obj && typeof obj === 'object') return Object.values(obj).some(hasSQLInjection);
+  if (obj && typeof obj === 'object') {
+    return Object.entries(obj).some(([k, v]) => !RAW_SECRET_KEYS.has(k) && hasSQLInjection(v));
+  }
   return false;
 }
 

@@ -5,16 +5,6 @@
 
 const { query } = require('../config/database');
 
-function tryParseJson(value) {
-  if (value == null) return value;
-  if (typeof value !== 'string') return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
-}
-
 async function getLogs(req, res, next) {
   try {
     const limit = Math.min(parseInt(req.query.limit, 10) || 50, 200);

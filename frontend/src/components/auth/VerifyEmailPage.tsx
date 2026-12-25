@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { authAPI } from '../../services/api';
 
@@ -6,8 +6,11 @@ export default function VerifyEmailPage() {
   const [params] = useSearchParams();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('');
+  const verifiedRef = useRef(false);
 
   useEffect(() => {
+    if (verifiedRef.current) return;
+    verifiedRef.current = true;
     const token = params.get('token');
     if (!token) { setStatus('error'); setMessage('No verification token found.'); return; }
     authAPI.verifyEmail(token)

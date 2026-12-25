@@ -2,7 +2,6 @@
 import { useState, FormEvent, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authAPI } from '../../services/api';
-import { useAuthStore } from '../../store/auth.store';
 
 function getPasswordStrength(pwd: string): { level: string; label: string; class: string } {
   if (!pwd) return { level: 'none', label: '', class: '' };
@@ -26,7 +25,6 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const setAuth = useAuthStore((s) => s.setAuth);
   const navigate = useNavigate();
 
   const strength = useMemo(() => getPasswordStrength(password), [password]);
@@ -35,11 +33,16 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
     if (password.length < 8) { setError('Password must be at least 8 characters'); return; }
+    if (!/[A-Z]/.test(password)) { setError('Password must include at least one uppercase letter'); return; }
+    if (!/[0-9]/.test(password)) { setError('Password must include at least one number'); return; }
     setLoading(true);
     try {
-      const { data } = await authAPI.register({ fullName, email, password });
-      setAuth(data.user, data.accessToken, data.refreshToken);
-      navigate('/dashboard');
+      await authAPI.register({ fullName, email, password });
+      navigate('/login', {
+        state: {
+          info: 'Registration successful! Check your email to verify your account before logging in.'
+        }
+      });
     } catch (err: any) {
       setError(err.response?.data?.error || 'Registration failed. Please try again.');
     } finally {
@@ -126,7 +129,7 @@ export default function RegisterPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   minLength={8}
-                  placeholder="Min. 8 characters"
+                  placeholder="Min 8 chars, 1 uppercase, 1 number"
                   className="input-premium pr-10"
                   autoComplete="new-password"
                 />
